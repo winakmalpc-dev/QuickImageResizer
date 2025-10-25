@@ -3,28 +3,33 @@ import { useState, useEffect } from "react";
 
 function useLocalStorage<T>(key: string, initialValue: T): [T, (value: T) => void] {
   const [storedValue, setStoredValue] = useState(initialValue);
+  const [isClient, setIsClient] = useState(false);
 
-  // We need to use useEffect to access localStorage, as it's a client-side only API
   useEffect(() => {
-    try {
-      const item = window.localStorage.getItem(key);
-      if (item) {
-        setStoredValue(JSON.parse(item));
+    setIsClient(true);
+  }, []);
+
+  useEffect(() => {
+    if (isClient) {
+      try {
+        const item = window.localStorage.getItem(key);
+        if (item) {
+          setStoredValue(JSON.parse(item));
+        }
+      } catch (error) {
+        console.log(error);
+        // Keep initialValue
       }
-    } catch (error) {
-      console.log(error);
-      setStoredValue(initialValue);
     }
-  }, [key, initialValue]);
+  }, [isClient, key, initialValue]);
 
   const setValue = (value: T) => {
+    if (!isClient) {
+      return;
+    }
     try {
-      // Allow value to be a function so we have same API as useState
-      const valueToStore =
-        value instanceof Function ? value(storedValue) : value;
-      // Save state
+      const valueToStore = value instanceof Function ? value(storedValue) : value;
       setStoredValue(valueToStore);
-      // Save to local storage
       if (typeof window !== "undefined") {
         window.localStorage.setItem(key, JSON.stringify(valueToStore));
       }
@@ -33,7 +38,9 @@ function useLocalStorage<T>(key: string, initialValue: T): [T, (value: T) => voi
     }
   };
 
-  return [storedValue, setValue];
+  const clientSafeValue = isClient ? storedValue : initialValue;
+
+  return [clientSafeValue, setValue];
 }
 
 export default useLocalStorage;
