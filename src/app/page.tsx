@@ -1,3 +1,9 @@
+import ImageResizer from '@/components/image-resizer';
+
 export default function Home() {
-  return <></>;
+  return (
+    <div className="w-full">
+      <ImageResizer />
+    </div>
+  );
 }
