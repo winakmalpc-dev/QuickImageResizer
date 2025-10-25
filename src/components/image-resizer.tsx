@@ -26,6 +26,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import useLocalStorage from "@/hooks/use-local-storage";
 import { enhanceImage } from "@/ai/flows/enhance-image-flow";
+import type { EnhanceImageInput } from "@/ai/flows/enhance-image.schema";
 
 type AspectRatio = "free" | "original" | "1:1" | "4:3" | "16:9";
 type OutputFormat = "image/jpeg" | "image/png" | "image/webp";
