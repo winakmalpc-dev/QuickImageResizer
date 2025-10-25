@@ -111,6 +111,12 @@ export default function ImageResizer() {
         toast({ title: "Invalid file type", description: "Please upload an image file.", variant: "destructive" });
         return;
       }
+      
+      // Revoke previous URL if it exists
+      if (imageUrl) {
+        URL.revokeObjectURL(imageUrl);
+      }
+
       setImage(file);
       setOriginalSize(file.size);
       const url = URL.createObjectURL(file);
@@ -127,11 +133,20 @@ export default function ImageResizer() {
         else if (file.type === "image/webp") initialFormat = "image/webp";
         setOutputFormat(initialFormat);
 
-        URL.revokeObjectURL(img.src);
+        // Do not revoke here, it's needed for processing
       };
       img.src = url;
     }
-  }, [toast, setWidth, setHeight, setOutputFormat]);
+  }, [toast, setWidth, setHeight, setOutputFormat, imageUrl]);
+
+  // Cleanup effect to revoke URL on unmount or when image changes
+  useEffect(() => {
+    return () => {
+      if (imageUrl) {
+        URL.revokeObjectURL(imageUrl);
+      }
+    };
+  }, [imageUrl]);
   
   const getProcessedBlob = (dataUrl: string): Promise<Blob | null> => {
     return fetch(dataUrl).then(res => res.blob());
@@ -152,6 +167,7 @@ export default function ImageResizer() {
     }
 
     const img = new Image();
+    img.crossOrigin = "anonymous"; // Allow loading cross-origin images for canvas
     img.onload = async () => {
       canvas.width = width;
       canvas.height = height;
@@ -167,9 +183,7 @@ export default function ImageResizer() {
       }
 
       setIsProcessing(false);
-      if (!customImageSrc) {
-        URL.revokeObjectURL(img.src);
-      }
+      // No revoke needed here for Object URLs as it's handled on change/unmount
     };
     img.onerror = () => {
       toast({ title: "Error", description: "Could not load image for processing.", variant: "destructive" });
@@ -227,12 +241,11 @@ export default function ImageResizer() {
   
   const handleNewImage = () => {
     setImage(null);
-    setImageUrl(null);
+    setImageUrl(null); // This will trigger the cleanup effect
     setProcessedImageUrl(null);
     setOriginalDimensions(null);
     setOriginalSize(null);
     setProcessedSize(null);
-    if (imageUrl) URL.revokeObjectURL(imageUrl);
   };
 
   const handleDownload = () => {
@@ -271,24 +284,37 @@ export default function ImageResizer() {
     setIsEnhancing(true);
     toast({ title: "AI Enhancement Started", description: "The AI is working its magic... This might take a moment." });
     try {
-      const result = await enhanceImage({ photoDataUri: imageUrl });
-      if (result.enhancedImageUri) {
-        setProcessedImageUrl(result.enhancedImageUri);
-        const blob = await getProcessedBlob(result.enhancedImageUri);
-        if (blob) {
-            setProcessedSize(blob.size);
-        }
-        setWidth(result.newWidth);
-        setHeight(result.newHeight);
+        const response = await fetch(imageUrl);
+        const blob = await response.blob();
+        const reader = new FileReader();
+        reader.readAsDataURL(blob);
+        reader.onloadend = async () => {
+            const base64data = reader.result as string;
+            try {
+                const result = await enhanceImage({ photoDataUri: base64data });
+                if (result.enhancedImageUri) {
+                    setProcessedImageUrl(result.enhancedImageUri);
+                    const blob = await getProcessedBlob(result.enhancedImageUri);
+                    if (blob) {
+                        setProcessedSize(blob.size);
+                    }
+                    setWidth(result.newWidth);
+                    setHeight(result.newHeight);
 
-        toast({ title: "Enhancement Complete!", description: "The image has been successfully enhanced and upscaled." });
-      } else {
-        throw new Error("AI did not return an image.");
-      }
+                    toast({ title: "Enhancement Complete!", description: "The image has been successfully enhanced and upscaled." });
+                } else {
+                    throw new Error("AI did not return an image.");
+                }
+            } catch (e: any) {
+                console.error(e);
+                toast({ title: "Enhancement Failed", description: e.message || "The AI enhancement failed. Please try again.", variant: "destructive" });
+            } finally {
+                setIsEnhancing(false);
+            }
+        };
     } catch(e: any) {
         console.error(e);
-        toast({ title: "Enhancement Failed", description: e.message || "The AI enhancement failed. Please try again.", variant: "destructive" });
-    } finally {
+        toast({ title: "Enhancement Failed", description: "Could not load image for enhancement.", variant: "destructive" });
         setIsEnhancing(false);
     }
   };
