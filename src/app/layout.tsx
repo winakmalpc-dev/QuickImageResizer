@@ -34,7 +34,7 @@ export default function RootLayout({
               {children}
             </main>
             <footer className="text-center py-4 border-t text-sm text-muted-foreground">
-              Built with Next.js + Tailwind | Deployable on Firebase Hosting
+              Akmaltechz ltd @2025
             </footer>
           </div>
           <Toaster />
